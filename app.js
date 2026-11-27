@@ -1,4 +1,10 @@
 
+
+хочу щоб ти змінив інтерфейс як у осуо
+
+Перероблю інтерфейс МЦО в стилі ОСУО, зберігши авторизацію, особисті ключі та новий розділ документів на підписання. Спочатку звірю доступні файли обох систем.
+
+
 "use strict";
 
 const tg = window.Telegram?.WebApp;
@@ -145,6 +151,14 @@ function show(id) {
   });
 
   window.scrollTo(0, 0);
+  if (id === "home") refreshInboxCount();
+  if (id === "login") {
+    inboxGeneration++;
+    const list = $("inboxList");
+    if (list) list.replaceChildren();
+    const count = $("inboxCount");
+    if (count) count.textContent = "Вхідні документи";
+  }
 }
 
 document.querySelectorAll("[data-go]").forEach(button => {
@@ -165,6 +179,7 @@ document.querySelectorAll("[data-go]").forEach(button => {
 
     if (page === "history") loadHistory();
     if (page === "documents") loadDocuments();
+    if (page === "inbox") loadSignInbox();
     if (page === "profile") loadProfile();
     if (page === "key") refreshKeyView();
     if (page === "admin") loadAdmin();
@@ -1479,6 +1494,119 @@ async function resetUserPassword(id) {
   }
 }
 
+// ОСУО: вхідні документи (читання та локальна перевірка версії).
+let inboxGeneration = 0;
+
+function inboxDriveUrl(value) {
+  try {
+    const u = new URL(String(value || ""));
+    return u.protocol === "https:" && !u.username && !u.password && !u.port &&
+      ["drive.google.com", "docs.google.com"].includes(u.hostname) ? u.href : null;
+  } catch (_) { return null; }
+}
+
+async function fetchSignInbox() {
+  if (!token || !ready()) throw new Error("Спочатку завершіть налаштування профілю.");
+  const rows = await api("/api/my/sign-requests");
+  if (!Array.isArray(rows)) throw new Error("Сервер повернув некоректний список запитів.");
+  return rows;
+}
+
+async function refreshInboxCount() {
+  const el = $("inboxCount");
+  if (!el) return;
+  el.textContent = "Вхідні документи";
+  if (!token || !ready()) return;
+  const session = token;
+  try {
+    const rows = await fetchSignInbox();
+    if (token !== session) return;
+    const count = rows.filter(r => r.status === "pending").length;
+    el.textContent = (rows.length >= 100 ? "Очікують (останні 100): " : "Очікують: ") + count;
+  } catch (_) {
+    if (token === session) el.textContent = "Перевірити вхідні документи";
+  }
+}
+
+function inboxText(parent, tag, value, className) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  el.textContent = String(value ?? "—");
+  parent.append(el);
+  return el;
+}
+
+function inboxCard(row) {
+  const card = document.createElement("div");
+  card.className = "list-item";
+  const statuses = {pending: "Очікує підписання", signed: "Підписано", cancelled: "Скасовано"};
+  inboxText(card, "b", row.title);
+  inboxText(card, "p", "Відправник: " + String(row.source_system || "ОСУО"));
+  inboxText(card, "p", "Номер документа: " + String(row.document_number || "—"));
+  inboxText(card, "p", "Статус: " + (statuses[row.status] || "Невідомий"));
+  inboxText(card, "p", "Отримано: " + String(row.created_at || "—"), "muted");
+  if (row.signature_id) inboxText(card, "p", "ID підпису: " + String(row.signature_id));
+  const link = inboxDriveUrl(row.document_url);
+  if (link) {
+    const a = inboxText(card, "a", "Відкрити документ у Google Drive");
+    a.href = link; a.target = "_blank"; a.rel = "noopener noreferrer";
+  } else inboxText(card, "p", "Некоректне посилання на документ.", "error");
+  if (row.status !== "pending") return card;
+  const hash = String(row.document_hash || "");
+  inboxText(card, "p", "SHA-256 очікуваної версії:", "muted small");
+  const code = inboxText(card, "code", hash); code.style.overflowWrap = "anywhere";
+  const label = inboxText(card, "label", "Виберіть PDF, щоб перевірити його версію");
+  const file = document.createElement("input"); file.type = "file"; file.accept = "application/pdf,.pdf"; label.append(file);
+  const result = inboxText(card, "p", "Файл не вибрано.", "muted"); result.setAttribute("role", "status");
+  let selection = 0;
+  file.addEventListener("change", async () => {
+    const attempt = ++selection;
+    const picked = file.files?.[0];
+    result.className = "muted";
+    if (!picked) { result.textContent = "Файл не вибрано."; return; }
+    result.textContent = "Перевіряємо SHA-256…";
+    try {
+      if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error("Некоректна контрольна сума запиту.");
+      if (picked.size > 50 * 1024 * 1024) throw new Error("Для локальної перевірки виберіть PDF до 50 МБ.");
+      if (!window.crypto?.subtle) throw new Error("Web Crypto недоступний.");
+      const bytes = await picked.arrayBuffer();
+      if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error("Вибраний файл не є PDF.");
+      const actual = hex(await crypto.subtle.digest("SHA-256", bytes));
+      if (attempt !== selection) return;
+      result.className = actual === hash ? "success" : "error";
+      result.textContent = actual === hash ? "Контрольна сума вибраного PDF збігається." : "Контрольна сума не збігається. Це інша версія документа.";
+    } catch (error) {
+      if (attempt !== selection) return;
+      result.className = "error"; result.textContent = error.message;
+    }
+  });
+  const sign = inboxText(card, "button", "Підписати — ще не підключено", "btn");
+  sign.type = "button"; sign.disabled = true;
+  return card;
+}
+
+async function loadSignInbox() {
+  const list = $("inboxList");
+  if (!list) return;
+  const generation = ++inboxGeneration;
+  const session = token;
+  list.replaceChildren();
+  inboxText(list, "p", "Завантаження запитів…", "muted");
+  try {
+    const rows = await fetchSignInbox();
+    if (generation !== inboxGeneration || token !== session) return;
+    list.replaceChildren();
+    if (!rows.length) inboxText(list, "p", "Документів на підписання поки немає.", "muted");
+    else rows.forEach(row => list.append(inboxCard(row)));
+    if (rows.length >= 100) inboxText(list, "p", "Показано до 100 останніх запитів.", "muted");
+  } catch (error) {
+    if (generation !== inboxGeneration || token !== session) return;
+    list.replaceChildren(); inboxText(list, "p", error.message, "error");
+  }
+}
+
+$("refreshInboxBtn")?.addEventListener("click", loadSignInbox);
+
 const verifyFromUrl = new URLSearchParams(location.search).get("verify");
 
 if (verifyFromUrl) {
@@ -1488,3 +1616,4 @@ if (verifyFromUrl) {
 } else {
   show("login");
 }
+
