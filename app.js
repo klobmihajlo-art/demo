@@ -3,6 +3,8 @@
 
 
 
+
+
 "use strict";
 
 const tg = window.Telegram?.WebApp;
@@ -23,6 +25,28 @@ const esc = value => String(value ?? "—").replace(
 );
 
 let token = null;
+let restoring = false;
+
+function rememberStorageKey() {
+  const id = String(tg?.initDataUnsafe?.user?.id || "");
+  return API && /^\d+$/.test(id) && tg?.initData ? `mco.resume.v1:${API}:${id}` : null;
+}
+function savedCredential() {
+  try { const key = rememberStorageKey(); return key ? localStorage.getItem(key) : null; }
+  catch (_) { return null; }
+}
+function saveCredential(value) {
+  try { const key = rememberStorageKey(); if (key && typeof value === "string" && /^[A-Za-z0-9_-]{64}$/.test(value)) localStorage.setItem(key, value); }
+  catch (_) { /* Telegram WebView storage may be unavailable. */ }
+}
+function clearCredential() {
+  try { const key = rememberStorageKey(); if (key) localStorage.removeItem(key); }
+  catch (_) {}
+}
+function clearSession() {
+  token = null; user = null; keyPair = null; fingerprint = null; publicKeyB64 = null;
+  clearCredential();
+}
 let user = null;
 let keyPair = null;
 let fingerprint = null;
@@ -86,8 +110,9 @@ async function api(path, options = {}) {
     ...(options.headers || {})
   };
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  const requestToken = token;
+  if (requestToken) {
+    headers.Authorization = `Bearer ${requestToken}`;
   }
 
   let response;
@@ -114,18 +139,16 @@ async function api(path, options = {}) {
 
     if (
       response.status === 401 &&
-      path !== "/api/auth/login"
+      !["/api/auth/login", "/api/auth/resume"].includes(path) &&
+      requestToken && requestToken === token
     ) {
-      token = null;
-      user = null;
+      clearSession();
       show("login");
     }
 
-    throw new Error(
-      typeof detail === "string"
-        ? detail
-        : `Помилка сервера (${response.status}).`
-    );
+    const error = new Error(typeof detail === "string" ? detail : `Помилка сервера (${response.status}).`);
+    error.status = response.status;
+    throw error;
   }
 
   return data;
@@ -230,7 +253,45 @@ updateAdminAccess();
     throw new Error("Сервер не повернув дані авторизації.");
   }
 
+  saveCredential(result.remember_token);
+  $("loginForm")?.reset();
   await afterLogin();
+}
+
+async function restoreSession() {
+  if (restoring || token) return;
+  const credential = savedCredential();
+  if (!credential || !tg?.initData) return;
+  restoring = true;
+  const form = $("loginForm");
+  const retry = $("resumeBtn");
+  if (form) setBusy(form, true);
+  if (retry) retry.hidden = true;
+  message("loginResult", "Відновлення збереженого сеансу…");
+  try {
+    const result = await api("/api/auth/resume", {
+      method: "POST", body: JSON.stringify({remember_token: credential, init_data: telegramInitData()})
+    });
+    if (!result?.access_token || !result?.user) throw new Error("Сервер не повернув дані сеансу.");
+    token = result.access_token; user = result.user;
+    $("loginResult")?.classList.add("hidden");
+    await afterLogin();
+  } catch (error) {
+    if (!token) {
+      if ([401, 403, 422].includes(error.status)) {
+        clearSession();
+        message("loginResult", "Сеанс завершено. Увійдіть повторно.", true);
+      } else {
+        message("loginResult", error.message + " Збережений сеанс не видалено.", true);
+        if (retry) retry.hidden = false;
+      }
+    } else {
+      console.warn("Помилка завантаження кабінету:", error.message);
+    }
+  } finally {
+    restoring = false;
+    if (form) setBusy(form, false);
+  }
 }
 
 async function afterLogin() {
@@ -255,7 +316,7 @@ async function afterLogin() {
 
 async function logoutAccount(all = false) {
   if (!token) {
-    user = null;
+    clearSession();
     show("login");
     return;
   }
@@ -267,15 +328,13 @@ async function logoutAccount(all = false) {
   try {
     await api(endpoint, { method: "POST" });
   } catch (error) {
-    console.warn("Помилка виходу:", error.message);
+    if (error.status !== 401) {
+      alert("Не вдалося завершити сеанс на сервері. Перевірте мережу та повторіть вихід.");
+      return;
+    }
   }
-
-  token = null;
-  user = null;
-  keyPair = null;
-  fingerprint = null;
-  publicKeyB64 = null;
-
+  clearSession();
+  $("loginForm")?.reset();
   show("login");
 }
 
@@ -284,8 +343,7 @@ const loginForm = $("loginForm");
 if (loginForm) {
   loginForm.addEventListener("submit", async event => {
     event.preventDefault();
-    
-
+    if (restoring) return;
     const fields = formValues(loginForm);
     setBusy(loginForm, true);
 
@@ -295,7 +353,7 @@ if (loginForm) {
         String(fields.password || "")
       );
 
-     console.log("Вхід успішний, форму не очищено");
+      $("resumeBtn")?.setAttribute("hidden", "");
     } catch (error) {
       message("loginResult", error.message, true);
     } finally {
@@ -470,8 +528,7 @@ if (changePasswordForm) {
         })
       });
 
-      token = null;
-      user = null;
+      clearSession();
       changePasswordForm.reset();
 
       show("login");
@@ -1618,7 +1675,9 @@ function inboxCard(row) {
   inboxText(card, "p", "Номер документа: " + String(row.document_number || "—"));
   inboxText(card, "p", "Статус: " + (statuses[row.status] || "Невідомий"));
   inboxText(card, "p", "Отримано: " + String(row.created_at || "—"), "muted");
-  if (row.signature_id) inboxText(card, "p", "ID підпису: " + String(row.signature_id));
+  if (row.registration_number) inboxText(card, "p", "Номер підпису: " + String(row.registration_number));
+  if (row.signature_status === "annulled") inboxText(card, "p", "Підпис анульовано.", "error");
+  if (!row.registration_number && row.signature_id) inboxText(card, "p", "ID підпису: " + String(row.signature_id));
   const link = inboxDriveUrl(row.document_url);
   if (link) {
     const a = inboxText(card, "a", "Відкрити документ у Google Drive");
@@ -1628,33 +1687,67 @@ function inboxCard(row) {
   const hash = String(row.document_hash || "");
   inboxText(card, "p", "SHA-256 очікуваної версії:", "muted small");
   const code = inboxText(card, "code", hash); code.style.overflowWrap = "anywhere";
-  const label = inboxText(card, "label", "Виберіть PDF, щоб перевірити його версію");
-  const file = document.createElement("input"); file.type = "file"; file.accept = "application/pdf,.pdf"; label.append(file);
-  const result = inboxText(card, "p", "Файл не вибрано.", "muted"); result.setAttribute("role", "status");
+  const result = inboxText(card, "p", "Відкрийте документ у Drive та перевірте його версію.", "muted"); result.setAttribute("role", "status");
   let selection = 0;
-  file.addEventListener("change", async () => {
-    const attempt = ++selection;
-    const picked = file.files?.[0];
-    result.className = "muted";
-    if (!picked) { result.textContent = "Файл не вибрано."; return; }
-    result.textContent = "Перевіряємо SHA-256…";
+  let verified = false;
+  let busy = false;
+  const session = token;
+  const check = inboxText(card, "button", "Перевірити версію PDF", "btn"); check.type = "button";
+  const sign = inboxText(card, "button", "Підписати", "btn");
+  sign.type = "button"; sign.disabled = true;
+  inboxText(card, "p", "Перевірка SHA-256 виконується через ОСУО та Google Drive. Ознайомтеся з документом перед підписанням. Внутрішній підпис МЦО, не КЕП.", "muted small");
+  let signingData = null;
+  check.addEventListener("click", async () => {
+    const attempt = ++selection; verified = false; sign.disabled = true; check.disabled = true;
+    result.className = "muted"; result.textContent = "Перевіряємо версію через ОСУО…";
     try {
-      if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error("Некоректна контрольна сума запиту.");
-      if (picked.size > 50 * 1024 * 1024) throw new Error("Для локальної перевірки виберіть PDF до 50 МБ.");
-      if (!window.crypto?.subtle) throw new Error("Web Crypto недоступний.");
-      const bytes = await picked.arrayBuffer();
-      if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error("Вибраний файл не є PDF.");
-      const actual = hex(await crypto.subtle.digest("SHA-256", bytes));
-      if (attempt !== selection) return;
-      result.className = actual === hash ? "success" : "error";
-      result.textContent = actual === hash ? "Контрольна сума вибраного PDF збігається." : "Контрольна сума не збігається. Це інша версія документа.";
+      signingData = await api("/api/my/sign-requests/"+encodeURIComponent(row.id)+"/signing-data");
+      if (attempt !== selection || token !== session || !card.isConnected) return;
+      if (signingData?.payload?.document_hash !== hash) throw new Error("Версія PDF не підтверджена.");
+      verified = true; sign.disabled = false; result.className = "success"; result.textContent = "SHA-256 підтверджено через Google Drive. Перед підписанням сервер перевірить версію ще раз.";
+    } catch(error){if(token===session&&card.isConnected){result.className="error";result.textContent=error.message;}}
+    finally {check.disabled = false;}
+  });
+  sign.addEventListener("click", async () => {
+    if (!verified || busy || token !== session || !ready() || !card.isConnected) return;
+    if (!confirm("Підписати перевірену версію документа «" + row.title + "»? Це внутрішній підпис МЦО, не КЕП.")) return;
+    busy = true; sign.disabled = true; check.disabled = true;
+    const attempt = selection;
+    const stillCurrent = () => token === session && attempt === selection && verified && card.isConnected && $("inbox")?.classList.contains("active");
+    const path = "/api/my/sign-requests/" + encodeURIComponent(row.id);
+    result.className = "muted"; result.textContent = "Перевіряємо ключ і запит…";
+    try {
+      const data = signingData;
+      if (!stillCurrent()) throw new Error("Сеанс або вибір змінився.");
+      const payload = data.payload;
+      const expected = {
+        purpose: "MCO_OSUO_SIGN_REQUEST_V1", source_system: "OSUO", request_id: row.id,
+        external_document_id: row.external_document_id, document_number: row.document_number,
+        title: row.title, document_url: row.document_url, document_hash: hash,
+        signer_telegram_id: String(user.telegram_id)
+      };
+      if (!payload || Object.keys(expected).some(k => payload[k] !== expected[k]) ||
+          typeof data.canonical !== "string" || canonicalPayload(JSON.parse(data.canonical)) !== canonicalPayload(payload)) {
+        throw new Error("Дані запиту змінилися. Оновіть список.");
+      }
+      if (!await loadLocalKey() || fingerprint !== payload.key_fingerprint) throw new Error("Активний особистий ключ недоступний на цьому пристрої.");
+      if (!stillCurrent()) throw new Error("Сеанс або вибір змінився.");
+      const privateKey = keyPair.privateKey;
+      const signed = await crypto.subtle.sign({name: "ECDSA", hash: "SHA-256"}, privateKey, new TextEncoder().encode(data.canonical));
+      if (!stillCurrent()) throw new Error("Сеанс або вибір змінився.");
+      const completed = await api(path + "/sign", {method: "POST", body: JSON.stringify({signature: b64(signed), fingerprint: payload.key_fingerprint})});
+      if (token !== session) return;
+      if (completed.request_status !== "signed" || !completed.registration_number) throw new Error("Невідома відповідь сервера. Оновіть список.");
+      verified = false;
+      alert("Запит підписано. Номер: " + completed.registration_number);
+      await loadSignInbox();
+      await refreshInboxCount();
     } catch (error) {
-      if (attempt !== selection) return;
-      result.className = "error"; result.textContent = error.message;
+      if (token === session && card.isConnected) { result.className = "error"; result.textContent = error.message; }
+    } finally {
+      busy = false; check.disabled = false; verified = false; sign.disabled = true;
     }
   });
-  const sign = inboxText(card, "button", "Підписати — ще не підключено", "btn");
-  sign.type = "button"; sign.disabled = true;
   return card;
 }
 
@@ -1680,6 +1773,8 @@ async function loadSignInbox() {
 
 $("refreshInboxBtn")?.addEventListener("click", loadSignInbox);
 
+$("resumeBtn")?.addEventListener("click", restoreSession);
+
 const verifyFromUrl = new URLSearchParams(location.search).get("verify");
 
 if (verifyFromUrl) {
@@ -1688,5 +1783,6 @@ if (verifyFromUrl) {
   verifyById(verifyFromUrl);
 } else {
   show("login");
+  restoreSession();
 }
 
