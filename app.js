@@ -1,4 +1,8 @@
 
+
+
+
+
 "use strict";
 
 const tg = window.Telegram?.WebApp;
@@ -1459,6 +1463,8 @@ async function editUser(id, users) {
     roleInput.disabled = user.role !== "minister";
   }
 
+  form.dataset.originalFields = JSON.stringify(formValues(form));
+
   const result = $("adminEditResult");
   if (result) {
     result.classList.add("hidden");
@@ -1467,6 +1473,62 @@ async function editUser(id, users) {
 
   show("adminEdit");
 }
+
+// Збереження змін адміністратора. Звичайний користувач не може викликати цей API.
+$("adminEditForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!isAdmin() || !ready()) {
+    message("adminEditResult", "Недостатньо прав.", true);
+    return;
+  }
+  const id = form.dataset.telegramId;
+  if (!id || !/^\d{1,20}$/.test(id)) {
+    message("adminEditResult", "Спочатку виберіть користувача.", true);
+    return;
+  }
+  const original = JSON.parse(form.dataset.originalFields || "{}");
+  const values = formValues(form);
+  const changes = {};
+  for (const field of ["first_name", "last_name", "email", "birth_date", "position", "role", "status"]) {
+    if (!(field in values) || (field === "role" && user.role !== "minister")) continue;
+    let value = String(values[field] || "").trim();
+    if (field === "email") value = value.toLowerCase();
+    const previous = String(original[field] || "").trim();
+    if (value !== previous) changes[field] = value || null;
+  }
+  if (!Object.keys(changes).length) {
+    message("adminEditResult", "Немає змін.");
+    return;
+  }
+  if ("email" in changes) {
+    if (!changes.email) {
+      message("adminEditResult", "Електронна пошта обов'язкова.", true);
+      return;
+    }
+    if (!confirm("Змінити адресу пошти? Користувач повинен буде повторно увійти та підтвердити нову адресу.")) return;
+  }
+  const session = token;
+  setBusy(form, true);
+  try {
+    const result = await api("/api/admin/users/" + encodeURIComponent(id), {
+      method: "PATCH", body: JSON.stringify(changes)
+    });
+    if (session !== token || form.dataset.telegramId !== id) return;
+    if (result?.ok !== true) throw new Error("Сервер не підтвердив збереження.");
+    for (const [field, value] of Object.entries(changes)) {
+      const input = form.elements.namedItem(field);
+      if (input) input.value = value ?? "";
+    }
+    form.dataset.originalFields = JSON.stringify(formValues(form));
+    form.dataset.originalEmail = form.elements.namedItem("email").value;
+    message("adminEditResult", result.email_changed ? "Зміни збережено. Користувач повинен підтвердити нову пошту після повторного входу." : "Зміни збережено.");
+  } catch (error) {
+    if (session === token && form.dataset.telegramId === id) message("adminEditResult", error.message, true);
+  } finally {
+    setBusy(form, false);
+  }
+});
 
 async function resetUserPassword(id) {
   const password = prompt(
@@ -1627,3 +1689,4 @@ if (verifyFromUrl) {
 } else {
   show("login");
 }
+
