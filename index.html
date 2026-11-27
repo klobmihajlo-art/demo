@@ -1,3 +1,9 @@
+
+
+
+
+
+
 <!doctype html>
 <html lang="uk">
 <head>
@@ -6,10 +12,10 @@
   <meta name="theme-color" content="#d8e8e2">
   <title>МЦО — Е-ПІДПИС 2.0</title>
   <link rel="stylesheet" href="style.css?v=20261127-osuo2">
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js?v=20261127-emailfix"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script defer src="config.js"></script>
-  <script defer src="app.js?v=20261127-osuo2"></script>
+  <script defer src="app.js?v=20261127-remember1"></script>
 </head>
 <body>
 <div class="app">
@@ -28,13 +34,14 @@
       <div class="toptools"><button id="topVerify" class="round" data-go="verify" type="button" aria-label="Перевірити підпис"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg></button><button id="topProfile" class="round hidden" data-go="profile" type="button" aria-label="Мій кабінет"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/></svg></button></div>
     </header>
     <section id="login" class="screen active" aria-labelledby="loginTitle">
-      <div class="welcome"><div class="eyebrow">ЗАХИЩЕНИЙ ВХІД</div><h1 id="loginTitle">Вхід до МЦО</h1><p>Відкрийте застосунок через Telegram та введіть облікові дані.</p></div>
+      <div class="welcome"><div class="eyebrow">ЗАХИЩЕНИЙ ВХІД</div><h1 id="loginTitle">Вхід до МЦО</h1><p>Введіть облікові дані один раз на цьому пристрої. Сеанс зберігається до 30 днів. Не використовуйте спільний пристрій без виходу з кабінету.</p></div>
       <form id="loginForm" class="form">
         <label>Логін<input name="login" autocomplete="username" minlength="3" maxlength="64" required></label>
         <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
         <button class="btn" type="submit">Увійти</button>
       </form>
       <div id="loginResult" class="result hidden" role="status"></div>
+      <button id="resumeBtn" class="btn" type="button" hidden>Повторити відновлення сеансу</button>
       <div class="notice"><b>Е-ПІДПИС</b><p>Це не державний сервіс і не кваліфікований електронний підпис (КЕП).</p></div>
     </section>
 
@@ -91,7 +98,7 @@
       <button class="back" data-go="home" type="button">← Головна</button>
       <div class="eyebrow">ВХІДНІ ЗАПИТИ</div><h2 id="inboxTitle">Документи на підписання</h2>
       <p class="muted">Тут відображаються лише запити, призначені вашому обліковому запису.</p>
-      <div class="notice"><b>Перевірка версії</b><p>Відкрийте документ у Google Drive та виберіть завантажений PDF. SHA-256 обчислюється на пристрої. Підписання вхідних запитів ще не підключено.</p></div>
+      <div class="notice"><b>Перевірка версії</b><p>Відкрийте документ у Google Drive. Натисніть «Перевірити версію PDF»: SHA-256 перевіряється автоматично через ОСУО. Підписання доступне після підтвердження версії та за наявності особистого ключа. Це внутрішній підпис, не КЕП.</p></div>
       <button class="btn" id="refreshInboxBtn" type="button">Оновити список</button>
       <div id="inboxList" class="list" aria-live="polite"></div>
     </section>
@@ -156,7 +163,7 @@
   </div>
 
   
-<form id="adminEditForm" class="form" onsubmit="event.preventDefault();">
+<form id="adminEditForm" class="form">
     <label>Ім'я
       <input name="first_name" maxlength="120" />
     </label>
@@ -209,3 +216,4 @@
 </div>
 </body>
 </html>
+
