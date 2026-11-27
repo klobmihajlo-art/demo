@@ -3,24 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f3f6fa">
+  <meta name="theme-color" content="#d8e8e2">
   <title>МЦО — Е-ПІДПИС 2.0</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261127-osuo2">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script defer src="config.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=20261127-osuo2"></script>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <div class="brandmark" aria-hidden="true">М</div>
-    <div><div class="brand">Е-ПІДПИС</div><div class="subbrand">Міністерство цифрової освіти</div></div>
-    <span class="demo">АКТИВНИЙ</span>
-  </header>
+  <aside id="sideNav" class="hidden" aria-label="Бічна навігація">
+    <div class="logo">МЦО<small>Е-ПІДПИС · ЦИФРОВІ СЕРВІСИ</small></div>
+    <div class="side-account"><b id="sideName">Особистий кабінет</b><small id="sideRole"></small></div>
+    <div class="group">Робочий простір</div>
+<button class="menu" data-go="home" type="button" ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10H3zM9 20v-7h6v7"/></svg><span>Головна</span></button><button class="menu" data-go="sign" type="button" ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l5-1L20 8l-4-4L5 15zM13 7l4 4"/></svg><span>Підписати</span></button><button class="menu" data-go="inbox" type="button" ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 6l9 7 9-7"/></svg><span>На підписання</span></button><button class="menu" data-go="history" type="button" ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg><span>Мої підписи</span></button><button class="menu" data-go="documents" type="button" ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8"/></svg><span>Мої документи</span></button><button class="menu" data-go="verify" type="button" ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg><span>Перевірка</span></button>
+    <div class="group">Обліковий запис</div>
+<button class="menu" data-go="key" type="button" ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3M12 14v3"/></svg><span>Особистий ключ</span></button><button class="menu" data-go="profile" type="button" ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/></svg><span>Мій кабінет</span></button><button class="menu" data-go="admin" type="button" id="sideAdmin" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/></svg><span>Адміністрування</span></button>
+    <p class="fineprint">Незалежний сервіс. Не є державним КЕП.</p>
+  </aside>
   <main id="mainContent">
+    <header class="top">
+      <div class="logo">Е-ПІДПИС<small>МІНІСТЕРСТВО ЦИФРОВОЇ ОСВІТИ</small></div>
+      <div class="toptools"><button id="topVerify" class="round" data-go="verify" type="button" aria-label="Перевірити підпис"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg></button><button id="topProfile" class="round hidden" data-go="profile" type="button" aria-label="Мій кабінет"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/></svg></button></div>
+    </header>
     <section id="login" class="screen active" aria-labelledby="loginTitle">
-      <div class="welcome"><div class="eyebrow">ЗАХИЩЕНИЙ ВХІД</div><h1 id="loginTitle">Вхід до <span>МЦО</span></h1><p>Відкрийте застосунок через Telegram та введіть облікові дані.</p></div>
+      <div class="welcome"><div class="eyebrow">ЗАХИЩЕНИЙ ВХІД</div><h1 id="loginTitle">Вхід до МЦО</h1><p>Відкрийте застосунок через Telegram та введіть облікові дані.</p></div>
       <form id="loginForm" class="form">
         <label>Логін<input name="login" autocomplete="username" minlength="3" maxlength="64" required></label>
         <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
@@ -31,16 +39,17 @@
     </section>
 
     <section id="home" class="screen" aria-labelledby="homeTitle">
-      <div class="welcome"><div class="eyebrow">ЦИФРОВІ СЕРВІСИ</div><h1 id="homeTitle">Документи.<br><span>Підпис. Перевірка.</span></h1><p id="welcomeName">Особистий простір користувача</p></div>
-      <div class="key-card"><div class="card-head"><span>ОСОБИСТИЙ КЛЮЧ</span><span class="dot"></span></div><div id="keyStatus" class="key-status">Завантаження статусу…</div><div id="fingerprintShort" class="fingerprint">—</div><button id="openKeyBtn" class="btn btn-light" data-go="key" type="button">Переглянути особистий ключ</button></div>
+      <div class="welcome"><div class="eyebrow">ЦИФРОВІ СЕРВІСИ</div><h1 id="homeTitle">Мій електронний<br>підпис</h1><p id="welcomeName">Особистий простір користувача</p></div>
+      <div class="key-card hero"><div class="card-head"><span class="tag">ОСОБИСТИЙ КЛЮЧ</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3M12 14v3"/></svg></div><div id="keyStatus" class="key-status">Завантаження статусу…</div><div id="fingerprintShort" class="fingerprint">—</div><button id="openKeyBtn" class="btn btn-light" data-go="key" type="button">Переглянути особистий ключ</button></div>
       <div class="section-title">Мої інструменти</div>
       <div class="tiles">
-        <button class="tile" data-go="sign" type="button"><span class="tile-icon">✍</span><b>Підписати</b><small>Створити новий підпис</small></button>
-        <button class="tile" data-go="verify" type="button"><span class="tile-icon">⌕</span><b>Перевірити</b><small>Публічний реєстр</small></button>
-        <button class="tile" data-go="history" type="button"><span class="tile-icon">▤</span><b>Мої підписи</b><small>Історія та анулювання</small></button>
-        <button class="tile" data-go="documents" type="button"><span class="tile-icon">▣</span><b>Документи</b><small>Посилання Google Drive</small></button>
-        <button class="tile" data-go="profile" type="button"><span class="tile-icon">◉</span><b>Мій кабінет</b><small>Профіль та безпека</small></button>
-        <button id="adminTile" class="tile hidden" data-go="admin" type="button"><span class="tile-icon">⚙</span><b>Адміністрування</b><small>Користувачі та журнал</small></button>
+        <button class="tile" data-go="sign" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l5-1L20 8l-4-4L5 15zM13 7l4 4"/></svg><b>Підписати</b><small>Створити новий підпис</small></button>
+        <button class="tile" data-go="verify" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg><b>Перевірити</b><small>Публічний реєстр</small></button>
+        <button class="tile" data-go="history" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg><b>Мої підписи</b><small>Історія та анулювання</small></button>
+        <button class="tile" data-go="inbox" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 6l9 7 9-7"/></svg><b>На підписання</b><small id="inboxCount">Вхідні документи</small></button>
+        <button class="tile" data-go="documents" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8"/></svg><b>Документи</b><small>Посилання Google Drive</small></button>
+        <button class="tile" data-go="profile" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/></svg><b>Мій кабінет</b><small>Профіль та безпека</small></button>
+        <button id="adminTile" class="tile hidden" data-go="admin" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/></svg><b>Адміністрування</b><small>Користувачі та журнал</small></button>
       </div>
       <div class="notice"><b>Важливо</b><p>Створені підписи мають лише неофіційне значення і не є КЕП.</p></div>
     </section>
@@ -78,6 +87,15 @@
       <div id="documentResult" class="result hidden" role="status"></div><div id="documentsList" class="list"></div>
     </section>
 
+    <section id="inbox" class="screen" aria-labelledby="inboxTitle">
+      <button class="back" data-go="home" type="button">← Головна</button>
+      <div class="eyebrow">ВХІДНІ ЗАПИТИ</div><h2 id="inboxTitle">Документи на підписання</h2>
+      <p class="muted">Тут відображаються лише запити, призначені вашому обліковому запису.</p>
+      <div class="notice"><b>Перевірка версії</b><p>Відкрийте документ у Google Drive та виберіть завантажений PDF. SHA-256 обчислюється на пристрої. Підписання вхідних запитів ще не підключено.</p></div>
+      <button class="btn" id="refreshInboxBtn" type="button">Оновити список</button>
+      <div id="inboxList" class="list" aria-live="polite"></div>
+    </section>
+
     <section id="key" class="screen" aria-labelledby="keyTitle">
       <button class="back" data-go="home" type="button">← Головна</button><div class="eyebrow">КРИПТОГРАФІЯ</div><h2 id="keyTitle">Мій електронний ключ</h2>
       <div class="panel"><div class="panel-label">СТАТУС</div><b id="keyStatusDetail">Не перевірено</b><div class="panel-label">ВІДБИТОК КЛЮЧА SHA-256</div><code id="fingerprintFull">—</code><p class="muted small">Приватний ключ зберігається лише на цьому пристрої. У разі втрати даних браузера відновлення може бути неможливим.</p><button class="btn" id="createKeyBtn2" type="button">Створити ключ</button></div>
@@ -86,7 +104,7 @@
 
     <section id="profile" class="screen" aria-labelledby="profileTitle">
       <button class="back" data-go="home" type="button">← Головна</button><div class="eyebrow">ОСОБИСТИЙ КАБІНЕТ</div><h2 id="profileTitle">Мій профіль</h2>
-      <div class="panel" id="profileSummary"><div class="panel-label">TELEGRAM ID</div><b id="profileTelegramId">—</b><div class="panel-label">ЛОГІН</div><b id="profileLogin">—</b><div class="panel-label">РОЛЬ</div><b id="profileRole">—</b><div class="panel-label">СТАТУС EMAIL</div><b id="profileEmailStatus">—</b></div>
+      <div class="panel" id="profileInfo"><div class="panel-label">TELEGRAM ID</div><b id="profileTelegramId">—</b><div class="panel-label">ЛОГІН</div><b id="profileLogin">—</b><div class="panel-label">РОЛЬ</div><b id="profileRole">—</b><div class="panel-label">СТАТУС EMAIL</div><b id="profileEmailStatus">—</b></div>
       <form id="profileForm" class="form">
         <label>Ім’я<input name="first_name" maxlength="80" required></label>
         <label>Прізвище<input name="last_name" maxlength="80" required></label>
@@ -97,7 +115,7 @@
       </form>
       <div id="profileResult" class="result hidden" role="status"></div>
       <div class="panel"><h3>Підтвердження пошти</h3><button class="btn" id="sendEmailCodeBtn" type="button">Надіслати код</button><form id="emailVerifyForm" class="form"><label>Код із листа<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="6 цифр"></label><button class="btn" type="submit">Підтвердити email</button></form><div id="emailResult" class="result hidden" role="status"></div></div>
-      <div class="panel"><h3>Зміна пароля</h3><form id="passwordForm" class="form"><label>Поточний пароль<input name="current_password" type="password" autocomplete="current-password" required></label><label>Новий пароль<input name="new_password" type="password" minlength="12" autocomplete="new-password" required></label><button class="btn" type="submit">Змінити пароль</button></form><div id="passwordResult" class="result hidden" role="status"></div></div>
+      <div class="panel"><h3>Зміна пароля</h3><form id="passwordForm" class="form"><label>Поточний пароль<input name="current_password" type="password" autocomplete="current-password" required></label><label>Новий пароль<input name="new_password" type="password" minlength="12" autocomplete="new-password" required></label><button class="btn" type="submit">Змінити пароль</button></form><div id="changePasswordResult" class="result hidden" role="status"></div></div>
      <button id="adminAccessBtn" class="btn hidden" data-go="admin" type="button">
   Адміністрування
 </button>
@@ -184,15 +202,10 @@
   <div id="adminEditResult" class="result hidden" role="status"></div>
 </section>
 
+    <footer>МЦО · Е-ПІДПИС · 2026<br>Незалежний сервіс електронних підписів.</footer>
   </main>
   <nav id="bottomNav" class="bottom hidden" aria-label="Основна навігація">
-    <button class="nav-item active" data-go="home" type="button"><span>⌂</span>Головна</button>
-    <button class="nav-item" data-go="sign" type="button"><span>✍</span>Підпис</button>
-    <button class="nav-item" data-go="verify" type="button"><span>⌕</span>Перевірка</button>
-    <button class="nav-item" data-go="documents" type="button"><span>▤</span>Документи</button>
-    <button class="nav-item" data-go="profile" type="button"><span>◉</span>Кабінет</button>
-  </nav>
-  <footer>МЦО · МІНІСТЕРСТВО ЦИФРОВОЇ ОСВІТИ · 2026 </footer>
+<button class="nav-item" data-go="home" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10H3zM9 20v-7h6v7"/></svg><span>Головна</span></button><button class="nav-item" data-go="sign" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l5-1L20 8l-4-4L5 15zM13 7l4 4"/></svg><span>Підпис</span></button><button class="nav-item" data-go="inbox" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 6l9 7 9-7"/></svg><span>Вхідні</span></button><button class="nav-item" data-go="verify" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg><span>Перевірка</span></button><button class="nav-item" data-go="profile" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/></svg><span>Кабінет</span></button>  </nav>
 </div>
 </body>
 </html>
