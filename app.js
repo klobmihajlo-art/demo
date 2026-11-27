@@ -1,10 +1,4 @@
 
-
-хочу щоб ти змінив інтерфейс як у осуо
-
-Перероблю інтерфейс МЦО в стилі ОСУО, зберігши авторизацію, особисті ключі та новий розділ документів на підписання. Спочатку звірю доступні файли обох систем.
-
-
 "use strict";
 
 const tg = window.Telegram?.WebApp;
@@ -36,10 +30,9 @@ const STORE = "keys";
 const isAdmin = () =>
   ["minister", "deputy"].includes(user?.role);
 function updateAdminAccess() {
-  const button = document.getElementById("adminAccessBtn");
-  if (!button) return;
-
-  button.classList.toggle("hidden", !isAdmin());
+  const allowed = Boolean(isAdmin() && ready());
+  ["adminAccessBtn", "adminTile"].forEach(id => $(id)?.classList.toggle("hidden", !allowed));
+  if ($("sideAdmin")) $("sideAdmin").hidden = !allowed;
 }
 
 const ready = () =>
@@ -135,6 +128,9 @@ async function api(path, options = {}) {
 }
 
 function show(id) {
+  if (!user && !["login", "verify"].includes(id)) id = "login";
+  if (user && !ready() && !["login", "verify", "profile"].includes(id)) id = "profile";
+  if (["admin", "adminEdit"].includes(id) && !isAdmin()) id = "home";
   const screen = $(id);
 
   if (!screen) {
@@ -150,6 +146,18 @@ function show(id) {
     el.classList.toggle("active", el.dataset.go === id);
   });
 
+  const signedIn = Boolean(token && user);
+  const fullNav = Boolean(signedIn && ready());
+  document.querySelector(".app").classList.toggle("authenticated", fullNav);
+  $("sideNav")?.classList.toggle("hidden", !fullNav);
+  $("bottomNav")?.classList.toggle("hidden", !fullNav);
+  $("topProfile")?.classList.toggle("hidden", !signedIn);
+  $("topVerify")?.classList.toggle("hidden", id === "verify");
+  $("publicLoginBtn")?.classList.toggle("hidden", signedIn);
+  if ($("sideName")) $("sideName").textContent = signedIn ? [user.first_name, user.last_name].filter(Boolean).join(" ") || user.login : "";
+  if ($("sideRole")) $("sideRole").textContent = signedIn ? roleName(user.role) : "";
+  if ($("welcomeName")) $("welcomeName").textContent = signedIn ? [user.first_name, user.last_name].filter(Boolean).join(" ") || "Особистий кабінет" : "Особистий простір користувача";
+  updateAdminAccess();
   window.scrollTo(0, 0);
   if (id === "home") refreshInboxCount();
   if (id === "login") {
@@ -170,6 +178,9 @@ document.querySelectorAll("[data-go]").forEach(button => {
       return;
     }
 
+    if (user && !ready() && !["profile", "verify", "login"].includes(page)) {
+      show("profile"); loadProfile(); return;
+    }
     if (page === "admin" && !isAdmin()) {
       alert("Недостатньо прав.");
       return;
@@ -442,7 +453,7 @@ if (changePasswordForm) {
   changePasswordForm.addEventListener("submit", async event => {
     event.preventDefault();
     setBusy(changePasswordForm, true);
-    alert("Кнопка зміни пароля працює");
+
 
     try {
       const f = formValues(changePasswordForm);
@@ -1616,4 +1627,3 @@ if (verifyFromUrl) {
 } else {
   show("login");
 }
-
