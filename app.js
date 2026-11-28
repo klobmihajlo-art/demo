@@ -1,5 +1,9 @@
 
 
+
+
+
+
 "use strict";
 
 const tg = window.Telegram?.WebApp;
@@ -21,6 +25,7 @@ const esc = value => String(value ?? "—").replace(
 
 let token = null;
 let restoring = false;
+let restoreController = null;
 
 function rememberStorageKey() {
   const id = String(tg?.initDataUnsafe?.user?.id || "");
@@ -254,28 +259,41 @@ updateAdminAccess();
 }
 
 async function restoreSession() {
-  if (restoring || token) return;
+  if (restoring || token || $("loginForm")?.querySelector('[type="submit"]')?.disabled) return;
   const credential = savedCredential();
   if (!credential || !tg?.initData) return;
   restoring = true;
+  const controller = new AbortController();
+  restoreController = controller;
+  let timedOut = false;
   const form = $("loginForm");
   const retry = $("resumeBtn");
+  const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 25000);
   if (form) setBusy(form, true);
-  if (retry) retry.hidden = true;
+  if (retry) { retry.hidden = false; retry.textContent = "Увійти з логіном і паролем"; }
   message("loginResult", "Відновлення збереженого сеансу…");
   try {
     const result = await api("/api/auth/resume", {
-      method: "POST", body: JSON.stringify({remember_token: credential, init_data: telegramInitData()})
+      method: "POST", signal: controller.signal,
+      body: JSON.stringify({remember_token: credential, init_data: telegramInitData()})
     });
+    if (controller.signal.aborted) throw new Error("Відновлення перервано.");
     if (!result?.access_token || !result?.user) throw new Error("Сервер не повернув дані сеансу.");
     token = result.access_token; user = result.user;
+    clearTimeout(timeout);
+    restoreController = null;
+    if (retry) retry.hidden = true;
     $("loginResult")?.classList.add("hidden");
     await afterLogin();
   } catch (error) {
     if (!token) {
-      if ([401, 403, 422].includes(error.status)) {
+      if (controller.signal.aborted) {
+        message("loginResult", timedOut ? "Сервер не відповів за 25 секунд. Увійдіть за логіном і паролем або повторіть відновлення." : "Автоматичне відновлення перервано. Введіть логін і пароль.", timedOut);
+        if (retry) retry.hidden = false;
+      } else if ([401, 403, 422].includes(error.status)) {
         clearSession();
         message("loginResult", "Сеанс завершено. Увійдіть повторно.", true);
+        if (retry) retry.hidden = true;
       } else {
         message("loginResult", error.message + " Збережений сеанс не видалено.", true);
         if (retry) retry.hidden = false;
@@ -284,7 +302,10 @@ async function restoreSession() {
       console.warn("Помилка завантаження кабінету:", error.message);
     }
   } finally {
+    clearTimeout(timeout);
+    restoreController = null;
     restoring = false;
+    if (retry) retry.textContent = "Повторити відновлення сеансу";
     if (form) setBusy(form, false);
   }
 }
@@ -1853,7 +1874,10 @@ async function loadSignInbox() {
 
 $("refreshInboxBtn")?.addEventListener("click", loadSignInbox);
 
-$("resumeBtn")?.addEventListener("click", restoreSession);
+$("resumeBtn")?.addEventListener("click", () => {
+  if (restoreController) restoreController.abort();
+  else if (!restoring) restoreSession();
+});
 
 const verifyFromUrl = new URLSearchParams(location.search).get("verify");
 
