@@ -1774,6 +1774,80 @@ function printRegisteredQR(record, url, png) {
   if(img.complete && img.naturalWidth)print.disabled=false;else img.addEventListener('load',()=>{print.disabled=false;},{once:true});
 }
 
+function inboxJoinCard(row) {
+  const card = document.createElement("div");
+  card.className = "list-item";
+  const statuses = {pending: "Очікує підписання", signed: "Підписано", cancelled: "Скасовано"};
+  inboxText(card, "b", "Приєднання школи до ОСУО");
+  inboxText(card, "p", "Школа: " + String(row.school_name || "—"));
+  inboxText(card, "p", "Статус: " + (statuses[row.status] || "Невідомий"));
+  inboxText(card, "p", "Отримано: " + String(row.created_at || "—"), "muted");
+  if (row.registration_number) inboxText(card, "p", "Номер підпису: " + String(row.registration_number));
+  if (row.status !== "pending") return card;
+
+  const result = inboxText(card, "p", "Підтвердіть приєднання школи.", "muted");
+  result.setAttribute("role", "status");
+  const sign = inboxText(card, "button", "Підписати приєднання", "btn");
+  sign.type = "button";
+  let busy = false;
+  const session = token;
+  sign.addEventListener("click", async () => {
+    if (busy || token !== session || !ready() || !card.isConnected) return;
+    if (!confirm("Підтвердити приєднання школи «" + String(row.school_name || "") + "» до ОСУО?")) return;
+    busy = true;
+    sign.disabled = true;
+    result.className = "muted";
+    result.textContent = "Перевіряємо ключ і запит…";
+    try {
+      const data = await api("/api/my/join-requests/" + encodeURIComponent(row.id) + "/signing-data");
+      if (token !== session || !card.isConnected) return;
+      const payload = data?.payload;
+      const expected = {
+        purpose: "MCO_OSUO_SCHOOL_JOIN_V1",
+        request_id: row.id,
+        external_request_id: row.external_request_id,
+        school_id: row.school_id,
+        school_name: row.school_name,
+        signer_telegram_id: String(user.telegram_id)
+      };
+      if (!payload || Object.keys(expected).some(k => payload[k] !== expected[k]) ||
+          typeof data.canonical !== "string" ||
+          canonicalPayload(JSON.parse(data.canonical)) !== canonicalPayload(payload)) {
+        throw new Error("Дані запиту змінилися. Оновіть список.");
+      }
+      if (!await loadLocalKey() || fingerprint !== payload.key_fingerprint) {
+        throw new Error("Активний особистий ключ недоступний на цьому пристрої.");
+      }
+      if (token !== session || !card.isConnected) return;
+      const signed = await crypto.subtle.sign(
+        {name: "ECDSA", hash: "SHA-256"},
+        keyPair.privateKey,
+        new TextEncoder().encode(data.canonical)
+      );
+      const completed = await api("/api/my/join-requests/" + encodeURIComponent(row.id) + "/sign", {
+        method: "POST",
+        body: JSON.stringify({signature: b64(signed), fingerprint: payload.key_fingerprint})
+      });
+      if (token !== session) return;
+      if (completed.status !== "signed" || !completed.registration_number) {
+        throw new Error("Не вдалося підтвердити підпис. Оновіть список.");
+      }
+      alert("Приєднання підписано. Номер: " + completed.registration_number);
+      await loadSignInbox();
+      await refreshInboxCount();
+    } catch (error) {
+      if (token === session && card.isConnected) {
+        result.className = "error";
+        result.textContent = error.message;
+      }
+    } finally {
+      busy = false;
+      if (card.isConnected) sign.disabled = false;
+    }
+  });
+  return card;
+}
+
 function inboxCard(row) {
   const card = document.createElement("div");
   card.className = "list-item";
@@ -1872,12 +1946,12 @@ async function loadSignInbox() {
   const generation = ++inboxGeneration;
   const session = token;
   list.replaceChildren();
-  inboxText(list, "p", "Завантаження запитів…", "muted");
+  inboxText(list, "p", "Завантаження запитів на підписання…", "muted");
   try {
     const rows = await fetchSignInbox();
     if (generation !== inboxGeneration || token !== session) return;
     list.replaceChildren();
-    if (!rows.length) inboxText(list, "p", "Документів на підписання поки немає.", "muted");
+    if (!rows.length) inboxText(list, "p", "Запитів на підписання поки немає.", "muted");
     else rows.forEach(row => list.append(inboxCard(row)));
     if (rows.length >= 100) inboxText(list, "p", "Показано до 100 останніх запитів.", "muted");
   } catch (error) {
