@@ -234,27 +234,23 @@ function telegramInitData() {
   return tg.initData;
 }
 
-async function loginAccount(login, password) {
-  const result = await api("/api/auth/login", {
+async function loginWithTelegram() {
+  const result = await api("/api/auth/telegram", {
     method: "POST",
-    body: JSON.stringify({
-      login: login.trim(),
-      password,
-      init_data: telegramInitData()
-    })
+    body: JSON.stringify({ init_data: telegramInitData() })
   });
+
+  if (result.registration_required) {
+    show("register");
+    $("registrationResult")?.classList.add("hidden");
+    return;
+  }
 
   token = result.access_token;
   user = result.user;
-  
-updateAdminAccess();
-  
-  if (!token || !user) {
-    throw new Error("Сервер не повернув дані авторизації.");
-  }
-
+  if (!token || !user) throw new Error("Сервер не повернув дані авторизації.");
   saveCredential(result.remember_token);
-  $("loginForm")?.reset();
+  updateAdminAccess();
   await afterLogin();
 }
 
@@ -270,7 +266,7 @@ async function restoreSession() {
   const retry = $("resumeBtn");
   const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 25000);
   if (form) setBusy(form, true);
-  if (retry) { retry.hidden = false; retry.textContent = "Увійти з логіном і паролем"; }
+  if (retry) { retry.hidden = false; retry.textContent = "Увійти через Telegram"; }
   message("loginResult", "Відновлення збереженого сеансу…");
   try {
     const result = await api("/api/auth/resume", {
@@ -288,7 +284,7 @@ async function restoreSession() {
   } catch (error) {
     if (!token) {
       if (controller.signal.aborted) {
-        message("loginResult", timedOut ? "Сервер не відповів за 25 секунд. Увійдіть за логіном і паролем або повторіть відновлення." : "Автоматичне відновлення перервано. Введіть логін і пароль.", timedOut);
+        message("loginResult", timedOut ? "Сервер не відповів за 25 секунд. Спробуйте увійти через Telegram або повторіть відновлення." : "Автоматичне відновлення перервано. Увійдіть через Telegram.", timedOut);
         if (retry) retry.hidden = false;
       } else if ([401, 403, 422].includes(error.status)) {
         clearSession();
@@ -354,29 +350,47 @@ async function logoutAccount(all = false) {
   show("login");
 }
 
-const loginForm = $("loginForm");
+const telegramLoginBtn = $("telegramLoginBtn");
+telegramLoginBtn?.addEventListener("click", async () => {
+  if (restoring) return;
+  telegramLoginBtn.disabled = true;
+  $("loginResult")?.classList.add("hidden");
+  try {
+    await loginWithTelegram();
+    $("resumeBtn")?.setAttribute("hidden", "");
+  } catch (error) {
+    message("loginResult", error.message, true);
+  } finally {
+    telegramLoginBtn.disabled = false;
+  }
+});
 
-if (loginForm) {
-  loginForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (restoring) return;
-    const fields = formValues(loginForm);
-    setBusy(loginForm, true);
-
-    try {
-      await loginAccount(
-        String(fields.login || ""),
-        String(fields.password || "")
-      );
-
-      $("resumeBtn")?.setAttribute("hidden", "");
-    } catch (error) {
-      message("loginResult", error.message, true);
-    } finally {
-      setBusy(loginForm, false);
-    }
-  });
-}
+const registrationForm = $("registrationForm");
+registrationForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+  setBusy(registrationForm, true);
+  try {
+    const fields = formValues(registrationForm);
+    await api("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        init_data: telegramInitData(),
+        first_name: String(fields.first_name || "").trim(),
+        last_name: String(fields.last_name || "").trim(),
+        email: String(fields.email || "").trim(),
+        birth_date: fields.birth_date || null,
+        position: String(fields.position || "").trim() || null
+      })
+    });
+    registrationForm.reset();
+    show("login");
+    message("loginResult", "Заявку на реєстрацію надіслано. Дочекайтеся активації облікового запису адміністратором.");
+  } catch (error) {
+    message("registrationResult", error.message, true);
+  } finally {
+    setBusy(registrationForm, false);
+  }
+});
 
 const logoutButton = $("logoutBtn");
 
