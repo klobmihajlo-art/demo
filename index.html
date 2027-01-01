@@ -15,7 +15,7 @@
   <script src="https://telegram.org/js/telegram-web-app.js?v=20261127-emailfix"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script defer src="config.js"></script>
-  <script defer src="app.js?v=20261128-session93"></script>
+  <script defer src="app.js?v=20270101-telegram-auth1"></script>
 </head>
 <body>
 <div class="app">
@@ -34,15 +34,27 @@
       <div class="toptools"><button id="topVerify" class="round" data-go="verify" type="button" aria-label="Перевірити підпис"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg></button><button id="topProfile" class="round hidden" data-go="profile" type="button" aria-label="Мій кабінет"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/></svg></button></div>
     </header>
     <section id="login" class="screen active" aria-labelledby="loginTitle">
-      <div class="welcome"><div class="eyebrow">ЗАХИЩЕНИЙ ВХІД</div><h1 id="loginTitle">Вхід до МЦО</h1><p>Введіть облікові дані один раз на цьому пристрої. Сеанс зберігається до 30 днів. Не використовуйте спільний пристрій без виходу з кабінету.</p></div>
-      <form id="loginForm" class="form">
-        <label>Логін<input name="login" autocomplete="username" minlength="3" maxlength="64" required></label>
-        <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="btn" type="submit">Увійти</button>
-      </form>
+      <div class="welcome"><div class="eyebrow">ЗАХИЩЕНИЙ ВХІД</div><h1 id="loginTitle">Вхід до МЦО</h1><p>Увійдіть за допомогою свого облікового запису Telegram. Для нового користувача відкриється форма реєстрації.</p></div>
+      <button id="telegramLoginBtn" class="btn" type="button">Увійти через Telegram</button>
       <div id="loginResult" class="result hidden" role="status"></div>
       <button id="resumeBtn" class="btn" type="button" hidden>Повторити відновлення сеансу</button>
       <div class="notice"><b>Е-ПІДПИС</b><p>Це не державний сервіс і не кваліфікований електронний підпис (КЕП).</p></div>
+    </section>
+
+    <section id="register" class="screen" aria-labelledby="registerTitle">
+      <button class="back" data-go="login" type="button">← Назад</button>
+      <div class="eyebrow">НОВИЙ ОБЛІКОВИЙ ЗАПИС</div>
+      <h2 id="registerTitle">Реєстрація користувача</h2>
+      <p class="muted">Заповніть дані. Після надсилання заявки адміністратор перевірить її та активує обліковий запис.</p>
+      <form id="registrationForm" class="form">
+        <label>Ім’я<input name="first_name" maxlength="80" required></label>
+        <label>Прізвище<input name="last_name" maxlength="80" required></label>
+        <label>Електронна пошта<input name="email" type="email" maxlength="254" required></label>
+        <label>Дата народження (необов’язково)<input name="birth_date" type="date"></label>
+        <label>Посада (необов’язково)<input name="position" maxlength="120"></label>
+        <button class="btn" type="submit">Надіслати заявку</button>
+      </form>
+      <div id="registrationResult" class="result hidden" role="status"></div>
     </section>
 
     <section id="home" class="screen" aria-labelledby="homeTitle">
