@@ -1815,8 +1815,8 @@ function inboxJoinCard(row) {
           canonicalPayload(JSON.parse(data.canonical)) !== canonicalPayload(payload)) {
         throw new Error("Дані запиту змінилися. Оновіть список.");
       }
-      if (!await loadLocalKey() || fingerprint !== payload.key_fingerprint) {
-        throw new Error("Активний особистий ключ недоступний на цьому пристрої.");
+      if (!await loadLocalKey()) {
+        throw new Error("Особистий ключ недоступний на цьому пристрої.");
       }
       if (token !== session || !card.isConnected) return;
       const signed = await crypto.subtle.sign(
@@ -1826,7 +1826,7 @@ function inboxJoinCard(row) {
       );
       const completed = await api("/api/my/join-requests/" + encodeURIComponent(row.id) + "/sign", {
         method: "POST",
-        body: JSON.stringify({signature: b64(signed), fingerprint: payload.key_fingerprint})
+        body: JSON.stringify({signature: b64(signed)})
       });
       if (token !== session) return;
       if (completed.status !== "signed" || !completed.registration_number) {
