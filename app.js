@@ -1952,7 +1952,7 @@ async function loadSignInbox() {
     if (generation !== inboxGeneration || token !== session) return;
     list.replaceChildren();
     if (!rows.length) inboxText(list, "p", "Запитів на підписання поки немає.", "muted");
-    else rows.forEach(row => list.append(inboxCard(row)));
+    else rows.forEach(row => list.append(row.request_type === "school_join" ? inboxJoinCard(row) : inboxCard(row)));
     if (rows.length >= 100) inboxText(list, "p", "Показано до 100 останніх запитів.", "muted");
   } catch (error) {
     if (generation !== inboxGeneration || token !== session) return;
