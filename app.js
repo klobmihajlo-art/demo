@@ -1685,7 +1685,7 @@ async function fetchSignInbox() {
 async function refreshInboxCount() {
   const el = $("inboxCount");
   if (!el) return;
-  el.textContent = "Вхідні документи";
+  el.textContent = "Запити на підписання";
   if (!token || !ready()) return;
   const session = token;
   try {
